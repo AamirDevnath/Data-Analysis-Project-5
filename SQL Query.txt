@@ -1,0 +1,183 @@
+-- EDA
+
+select count(*) 
+from Spotify
+
+select count(distinct(Artist)) 
+from Spotify
+
+select count(distinct(Album)) 
+from Spotify
+
+select distinct(Album_type) 
+from Spotify
+
+select min(duration_min) 
+from Spotify
+
+--found songs with 0 duration = finding and deleting 0 duration songs 
+
+select * from spotify
+where duration_min = 0
+
+delete from spotify
+where duration_min = 0
+
+/* basic data analysis
+
+- Retrieve the names of all tracks that have more than 1 billion streams.
+- List all albums along with their respective artists.
+- Get the total number of comments for tracks where licensed = TRUE.
+- Find all tracks that belong to the album type single.
+- Count the total number of tracks by each artist.
+ */
+ --Q1
+ select * from spotify
+ WHERE TRY_CAST(Stream AS FLOAT) > 1000000000; -- ran into a string problem so had to convert to float
+
+ --Q2
+ select 
+ Album,
+ Artist
+ from Spotify
+
+ --Q3
+ select count(comments)
+ from Spotify
+ where Licensed = 'True'
+
+ --Q4
+ select track
+ from Spotify
+ where Album_type = 'single'
+
+ --Q5
+ select 
+ artist,
+ count(track) as tracks
+ from Spotify
+ group by Artist
+ order by 2 desc
+ 
+ /* intermediate data analysis
+
+- Calculate the average danceability of tracks in each album.
+- Find the top 5 tracks with the highest energy values.
+- List all tracks along with their views and likes where official_video = TRUE.
+- For each album, calculate the total views of all associated tracks.
+- Retrieve the track names that have been streamed on Spotify more than YouTube.
+*/
+
+--Q1
+select
+Album,
+avg(danceability)
+from spotify
+group by Album
+
+--Q2
+select top 5
+track,
+energy
+from Spotify
+order by 2 desc
+
+--Q3
+select
+track,
+Views,
+likes
+from Spotify
+where official_video = 'True'
+
+--Q4
+select 
+album,
+sum(views)
+from Spotify
+group by album
+order by 2 desc
+
+--Q5
+select track
+from spotify
+where most_playedon = 'Spotify'
+
+/* advanced data analysis
+
+- Find the top 3 most-viewed tracks for each artist using window functions.
+- Write a query to find tracks where the liveness score is above the average.
+- Use a WITH clause to calculate the difference between the highest and lowest energy values for tracks in each album.
+- Find tracks where the energy-to-liveness ratio is greater than 1.2.
+- Calculate the cumulative sum of likes for tracks ordered by the number of views, using window functions.
+*/
+
+--Q1
+
+SELECT artist, track, views
+FROM (
+    SELECT 
+        artist,
+        track,
+        views,
+        ROW_NUMBER() OVER (PARTITION BY artist ORDER BY views DESC) AS rn
+    FROM Spotify
+) ranked
+WHERE rn <= 3; 
+
+--Q2
+
+SELECT 
+    track,
+    liveness
+FROM Spotify
+WHERE liveness > (SELECT AVG(liveness) FROM Spotify);
+
+--Q3
+
+WITH energy AS (
+    SELECT album, MAX(energy) - MIN(energy) AS energy_difference
+    FROM spotify
+    GROUP BY album
+)
+SELECT album, energy_difference
+FROM energy
+ORDER BY energy_difference DESC;
+
+--Q4
+
+WITH energy AS (
+    SELECT Track, energy/Liveness AS energylivenessratio
+    FROM spotify
+)
+SELECT track, energylivenessratio
+FROM energy
+Where energylivenessratio > 1.2
+
+--Q5
+
+SELECT
+    track,
+    likes,
+    views,
+    SUM(TRY_CAST(likes AS BIGINT)) OVER (ORDER BY TRY_CAST(views AS BIGINT) DESC) AS cumulative_likes
+FROM spotify
+ORDER BY TRY_CAST(views AS BIGINT) DESC;
+
+--the culumtive likes column returned all nulls? will attempt to fix
+
+SELECT TOP 10 likes, LEN(likes) AS length
+FROM spotify;
+
+--points in data means it cannot be converted directly into bigint and must go through float first
+
+SELECT
+    track,
+    likes,
+    views,
+    SUM(TRY_CAST(TRY_CAST(likes AS FLOAT) AS BIGINT)) 
+        OVER (ORDER BY TRY_CAST(TRY_CAST(views AS FLOAT) AS BIGINT) DESC) AS cumulative_likes
+FROM spotify
+WHERE TRY_CAST(likes AS FLOAT) IS NOT NULL
+  AND TRY_CAST(views AS FLOAT) IS NOT NULL
+ORDER BY TRY_CAST(TRY_CAST(views AS FLOAT) AS BIGINT) DESC;
